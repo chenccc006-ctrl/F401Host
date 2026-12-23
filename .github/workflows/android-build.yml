@@ -1,0 +1,40 @@
+name: Android CI
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+      - name: Ensure Android SDK 35
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" >/dev/null || true
+      - name: Unpack project if uploaded as zip
+        run: |
+          if [ -f f401_android_host.zip ]; then
+            unzip -q -o f401_android_host.zip -d _src
+            cp -r _src/f401_android_host/. .
+            rm -rf _src
+          fi
+          test -f settings.gradle.kts
+      - name: Generate Gradle wrapper
+        run: |
+          mkdir -p /tmp/wrap && cd /tmp/wrap
+          gradle wrapper --gradle-version 8.9 --distribution-type bin
+          cp -r gradle gradlew gradlew.bat "$GITHUB_WORKSPACE"/
+          chmod +x "$GITHUB_WORKSPACE/gradlew"
+      - name: Build debug APK
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: F401Host-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
