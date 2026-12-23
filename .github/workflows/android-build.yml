@@ -23,14 +23,20 @@ jobs:
             unzip -q -o f401_android_host.zip -d _src
             cp -r _src/f401_android_host/. .
             rm -rf _src
+            git checkout -- .github/workflows/android-build.yml || true
+
           fi
           test -f settings.gradle.kts
       - name: Generate Gradle wrapper
         run: |
           mkdir -p /tmp/wrap && cd /tmp/wrap
+          echo 'rootProject.name = "tmp"' > settings.gradle.kts
+          touch build.gradle.kts
           gradle wrapper --gradle-version 8.9 --distribution-type bin
-          cp -r gradle gradlew gradlew.bat "$GITHUB_WORKSPACE"/
+          cp -r gradle gradlew "$GITHUB_WORKSPACE"/
+          cp gradlew.bat "$GITHUB_WORKSPACE"/ 2>/dev/null || true
           chmod +x "$GITHUB_WORKSPACE/gradlew"
+
       - name: Build debug APK
         run: ./gradlew assembleDebug --no-daemon --stacktrace
       - name: Upload APK
